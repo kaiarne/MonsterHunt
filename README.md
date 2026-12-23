@@ -1,5 +1,7 @@
 # MonsterHuntReloaded
 
+[English server guide](doc/README.md) · [Commands](doc/commands.md) · [Configuration](doc/configuration.md)
+
 English | [Deutsch](#deutsch)
 
 MonsterHuntReloaded is a modernized Paper version of the classic
@@ -33,6 +35,44 @@ clock format `HH:mm`, not raw world ticks or real-world time. The defaults
 period begins about 72 Minecraft minutes before the hunt starts. Existing
 configurations with numeric tick values must be changed to quoted `HH:mm` values;
 invalid schedule values prevent the plugin from starting.
+
+## Lead announcements
+
+Existing configurations keep server-wide chat announcements on each new high
+score of the current hunt. Set `hunt.announce-lead` to `false` to disable them.
+Merge these keys into your existing `hunt` section and restart the server.
+
+```yaml
+hunt:
+  announce-lead: true
+  lead-announcement:
+    type: CMI
+    fallback: BOSSBAR
+    only-on-leader-change: false
+    bossbar:
+      duration-seconds: 5
+      color: YELLOW
+      overlay: PROGRESS
+      countdown: true
+    cmi:
+      duration-seconds: 5
+      color: yellow
+```
+
+Choose `CHAT` (default), `BOSSBAR` for native Adventure bars, or `CMI`.
+Set `only-on-leader-change` to `true` to announce the first lead, overtakes
+and broken ties only. Chat uses `messages.lead` with the prefix. Bars use
+`messages.lead-bossbar` with `<player>` and `<points>` and no prefix.
+Native bars accept 1–300 whole seconds. CMI accepts a configured value
+of 0.05–300 seconds in this plugin. The plugin passes fractions such as
+`0.2` directly to CMI. Use `1` if your CMI version requires whole seconds.
+Native bars update per hunt,
+count down in server ticks and disappear when the hunt ends.
+
+CMI receives plain text via `cmi bossbarmsg` and manages each named bar
+until its timeout. If CMI is missing or command dispatch fails, the plugin
+uses `fallback` (`BOSSBAR` or `CHAT`). A command accepted by CMI may still
+fail internally without triggering the fallback.
 
 ## Sleeping during a hunt
 
@@ -86,6 +126,56 @@ If the hunt ends while the player is offline, their frozen score is included in
 the final results once. The return teleport and, where applicable, a winner's
 reward are recorded as pending actions in SQLite and processed on the player's
 next login. The final results are not recalculated when the player reconnects.
+
+## Final standings and offline rewards
+
+Both standings and login notices are off by default. Merge the following keys
+into your config, keeping the existing reward definitions under `rewards`.
+
+```yaml
+results:
+  enabled: true
+  audience: PARTICIPANTS
+  send-to-console: true
+  show-header: true
+  show-world: true
+  align-names: false
+  show-footer: true
+  show-empty: true
+  max-places: 0
+  offline:
+    display: NAME_WITH_STATUS
+
+rewards:
+  offline:
+    notify-on-login: true
+```
+
+Results follow the end message after a scored hunt (including `/huntstop`).
+Choose `ALL` (default), `PARTICIPANTS` or `WORLD` for the online audience.
+Console output is independent of `messages.send-to-console`. When omitted,
+`results.show-world` follows `results.show-header`. A limit of 0 shows every rewarded place. Ties share a place and
+are ordered by name. Minimum scores and disqualifications apply as usual.
+
+Offline display supports `NAME`, `NAME_WITH_STATUS`, `PLACEHOLDER` and `HIDE`.
+Hidden entries never change the ranks or the pending rewards. If all winners
+are hidden, the list stays silent. The empty message is for hunts without
+qualifying winners. Missing names fall back to SQLite and then a neutral label.
+Customize `messages.results-entry` with `<place>`, `<player>`, `<points>`,
+`<status>` and `<world>`. Optional `results-first`, `results-second` and
+`results-third` keys under `messages` override individual lines.
+Login notices are independent of public results and follow processing of
+each queued reward using the current reward configuration.
+
+## Geistnet example
+
+Merge the keys from [config-geistnet-example.yml](src/main/resources/config-geistnet-example.yml)
+into the existing sections in `config.yml` and restart the server. The example
+is included at the root of the JAR and is never applied automatically.
+It keeps the header, hides the world line and uses the offline placeholder.
+`results.align-names: true` pads the combined `<player><status>` field to at
+least 16 characters. Wider names stay intact. Proportional Minecraft fonts
+can still produce uneven columns.
 
 ## Versioning
 
@@ -152,6 +242,45 @@ vor dem Start der Jagd. In vorhandenen Konfigurationen müssen numerische
 Tickwerte durch `HH:mm`-Werte in Anführungszeichen ersetzt werden; bei ungültigen
 Zeitangaben startet das Plugin nicht.
 
+### Führungsmeldungen
+
+Bestehende Konfigurationen melden jeden neuen Höchststand der laufenden Jagd
+serverweit im Chat. Mit `hunt.announce-lead: false` schaltest du die Meldungen
+aus. Ergänze die gewünschten Schlüssel im vorhandenen Abschnitt `hunt` und
+starte den Server neu.
+
+```yaml
+hunt:
+  announce-lead: true
+  lead-announcement:
+    type: CMI
+    fallback: BOSSBAR
+    only-on-leader-change: false
+    bossbar:
+      duration-seconds: 5
+      color: YELLOW
+      overlay: PROGRESS
+      countdown: true
+    cmi:
+      duration-seconds: 5
+      color: yellow
+```
+
+Wähle `CHAT` (Standard), `BOSSBAR` für die native Adventure-Anzeige oder `CMI`.
+Mit `only-on-leader-change: true` meldet das Plugin nur die erste Führung,
+Überholmanöver und die Auflösung eines Gleichstands an der Spitze. Der Chat
+nutzt `messages.lead` mit Präfix. Beide Balken nutzen `messages.lead-bossbar`
+mit `<player>` und `<points>` ohne Präfix. Native Balken erlauben 1 bis 300 ganze
+Sekunden. Für CMI akzeptiert das Plugin 0,05 bis 300 Sekunden und übergibt
+Dezimalwerte wie `0.2` direkt. Verwende `1`, falls deine CMI-Version ganze
+Sekunden benötigt. Native Balken werden je Jagd aktualisiert, zählen in Server-Ticks
+herunter und verschwinden bei Jagdende.
+
+CMI erhält Klartext über `cmi bossbarmsg` und verwaltet den benannten Balken
+bis zum Ablauf der eingestellten Dauer. Fehlt CMI oder scheitert der Aufruf,
+greift `fallback` (`BOSSBAR` oder `CHAT`). Interne Fehler nach Annahme des
+Befehls durch CMI kann das Plugin nicht erkennen.
+
 ### Schlafen während einer Hunt
 
 Mit der Standardeinstellung `hunt.sleep-penalty: DISQUALIFY` wird ein Spieler für
@@ -206,6 +335,63 @@ einmalig in die Endwertung einbezogen. Rückteleport und gegebenenfalls eine
 Gewinnerbelohnung werden als ausstehende Aktionen in SQLite vorgemerkt und erst
 beim nächsten Login ausgeführt. Die Endwertung wird beim Reconnect nicht neu
 berechnet.
+
+### Endergebnisse und Offline-Belohnungen
+
+Ergebnisliste und Login-Hinweise sind standardmäßig deaktiviert. Ergänze die
+Schlüssel in deiner Konfiguration und behalte die vorhandenen Belohnungen
+unter `rewards` bei.
+
+```yaml
+results:
+  enabled: true
+  audience: PARTICIPANTS
+  send-to-console: true
+  show-header: true
+  show-world: true
+  align-names: false
+  show-footer: true
+  show-empty: true
+  max-places: 0
+  offline:
+    display: NAME_WITH_STATUS
+
+rewards:
+  offline:
+    notify-on-login: true
+```
+
+Nach einer gewerteten Jagd (auch bei `/huntstop`) folgt die Liste auf die
+Endmeldung. Online-Empfänger sind alle Spieler (`ALL`, Standard), Teilnehmer
+(`PARTICIPANTS`) oder Spieler in der Jagdwelt (`WORLD`). Die Konsolenausgabe
+ist unabhängig von `messages.send-to-console`. Ohne eigenen Wert folgt
+`results.show-world` der Einstellung `results.show-header`.
+Bei 0 werden alle prämierten Plätze angezeigt. Punktgleiche Spieler teilen
+sich einen Platz und erscheinen alphabetisch. Mindestpunkte und
+Disqualifikationen gelten unverändert.
+
+Offline-Spieler erscheinen mit Namen (`NAME`), zusätzlich mit Status
+(`NAME_WITH_STATUS`), mit Ersatztext (`PLACEHOLDER`) oder gar nicht (`HIDE`).
+Ausblenden ändert weder Platzierungen noch ausstehende Belohnungen. Sind alle
+Gewinner ausgeblendet, entfällt die Ausgabe. Die Leermeldung gilt nur, wenn
+sich niemand qualifiziert hat. Bei unbekanntem Namen verwendet das Plugin den
+letzten SQLite-Namen oder einen neutralen Ersatztext.
+Für `messages.results-entry` stehen `<place>`, `<player>`, `<points>`, `<status>`
+und `<world>` zur Verfügung. Unter `messages` können `results-first`,
+`results-second` und `results-third` einzelne Zeilen ersetzen. Der optionale
+Login-Hinweis folgt unabhängig von der Liste auf die Verarbeitung jeder
+vorgemerkten Belohnung mit den aktuell eingestellten Preisen.
+
+### Geistnet-Beispiel
+
+Übernimm die Schlüssel aus [config-geistnet-example.yml](src/main/resources/config-geistnet-example.yml)
+in die vorhandenen Abschnitte deiner `config.yml` und starte den Server neu.
+Die Beispieldatei liegt auch im Stammverzeichnis der JAR und wird nie automatisch
+aktiviert. Das Beispiel zeigt die Überschrift ohne Weltzeile und verwendet den
+Offline-Ersatztext. Mit `results.align-names: true` wird das gemeinsame Feld
+`<player><status>` auf mindestens 16 Zeichen aufgefüllt. Längere Namen bleiben
+vollständig sichtbar. Bei proportionaler Minecraft-Schrift können die Spalten
+trotzdem leicht versetzt sein.
 
 ### Versionierung
 
